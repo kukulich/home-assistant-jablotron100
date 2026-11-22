@@ -117,7 +117,7 @@ class EntityType(StrEnum):
 	DEVICE_STATE_WINDOW = "device_state_window"
 	DEVICE_STATE_DOOR = "device_state_door"
 	DEVICE_STATE_GARAGE_DOOR = "device_state_garage_door"
-	DEVICE_STATE_GLASS = "device_state_glass"
+	DEVICE_STATE_GLASS_BREAK = "device_state_glass"
 	DEVICE_STATE_MOISTURE = "device_state_moisture"
 	DEVICE_STATE_GAS = "device_state_gas"
 	DEVICE_STATE_SMOKE = "device_state_smoke"

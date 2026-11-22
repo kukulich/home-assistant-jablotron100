@@ -39,8 +39,9 @@ BINARY_SENSOR_TYPES: Dict[EntityType, BinarySensorEntityDescription] = {
 		key=EntityType.DEVICE_STATE_GARAGE_DOOR,
 		device_class=BinarySensorDeviceClass.GARAGE_DOOR,
 	),
-	EntityType.DEVICE_STATE_GLASS: BinarySensorEntityDescription(
-		key=EntityType.DEVICE_STATE_GLASS,
+	EntityType.DEVICE_STATE_GLASS_BREAK: BinarySensorEntityDescription(
+		key=EntityType.DEVICE_STATE_GLASS_BREAK,
+		device_class=BinarySensorDeviceClass.GLASS_BREAK,
 	),
 	EntityType.DEVICE_STATE_MOISTURE: BinarySensorEntityDescription(
 		key=EntityType.DEVICE_STATE_MOISTURE,
