@@ -107,6 +107,7 @@ except ModuleNotFoundError:
 	entity.Entity = Entity
 	event.async_call_later = lambda *args, **kwargs: None
 	typing.StateType = bool | float | int | str | None
+	typing.UNDEFINED = object()
 	entity_registry.EntityRegistry = EntityRegistry
 	entity_registry.async_get = lambda *args, **kwargs: None
 	entity_registry.async_entries_for_config_entry = lambda *args, **kwargs: []

@@ -19,7 +19,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send, dispatcher_s
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import DeviceInfo, Entity
 from homeassistant.helpers.event import async_call_later
-from homeassistant.helpers.typing import StateType
+from homeassistant.helpers.typing import StateType, UNDEFINED
 from homeassistant.helpers.entity_registry import EntityRegistry, async_entries_for_config_entry, async_get as async_get_entity_registry
 from .storage import async_get_store
 from .stream import JablotronReadStream, open_serial_port
@@ -1864,9 +1864,9 @@ class Jablotron:
 		if device_entry is not None:
 			registry.async_update_device(
 				device_entry.id,
-				model=hass_device.model if hass_device.model is not None else dr.UNDEFINED,
-				hw_version=hass_device.hardware_version if hass_device.hardware_version is not None else dr.UNDEFINED,
-				sw_version=hass_device.firmware_version if hass_device.firmware_version is not None else dr.UNDEFINED,
+				model=hass_device.model if hass_device.model is not None else UNDEFINED,
+				hw_version=hass_device.hardware_version if hass_device.hardware_version is not None else UNDEFINED,
+				sw_version=hass_device.firmware_version if hass_device.firmware_version is not None else UNDEFINED,
 			)
 
 	def _parse_device_input_value_info_packet(self, info_subpacket: bytes, device_number: int, packet: bytes) -> None:
