@@ -3366,7 +3366,11 @@ class JablotronEntity(Entity):
 
 	def refresh_state(self) -> None:
 		self._update_attributes()
-		self.schedule_update_ha_state()
+
+		if self.hass.loop_thread_id == threading.get_ident():
+			self.async_write_ha_state()
+		else:
+			self.schedule_update_ha_state()
 
 	def update_state(self, state: StateType | AlarmControlPanelState) -> None:
 		self._jablotron.entities_states[self._control.id] = state
