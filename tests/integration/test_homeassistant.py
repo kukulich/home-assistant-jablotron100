@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import homeassistant
@@ -13,14 +14,18 @@ import pytest
 from custom_components.jablotron100.config_flow import JablotronConfigFlow, get_devices_fields, vol
 from custom_components.jablotron100.const import (
 	AUTODETECT_SERIAL_PORT,
+	CentralUnitData,
 	CONF_DEVICES,
 	CONF_NUMBER_OF_DEVICES,
 	CONF_NUMBER_OF_PG_OUTPUTS,
 	CONF_SERIAL_PORT,
+	DeviceConnection,
+	DeviceData,
 	DeviceType,
 	EntityType,
 	MAX_DEVICES,
 )
+from custom_components.jablotron100.diagnostics import async_get_config_entry_diagnostics
 from custom_components.jablotron100.binary_sensor import BINARY_SENSOR_TYPES, JablotronBinarySensor
 from custom_components.jablotron100.jablotron import JablotronControl, JablotronProgrammableOutput
 from custom_components.jablotron100.sensor import SENSOR_TYPES, JablotronSensor
@@ -135,3 +140,20 @@ async def test_switch_service_dispatch(hass, jablotron, entity_component):
 		assert hass.states.get(entity.entity_id).state == STATE_ON
 	finally:
 		await entity.async_remove()
+
+async def test_diagnostics_skip_section_of_ignored_device(hass, jablotron):
+	jablotron._central_unit_data = {CentralUnitData.BATTERY: False, CentralUnitData.BUSES: [1]}
+	jablotron._devices_data[jablotron._get_device_id(1)] = {
+		DeviceData.CONNECTION: DeviceConnection.WIRED,
+		DeviceData.BATTERY: False,
+		DeviceData.SECTION: 2,
+	}
+	config_entry = SimpleNamespace(
+		data={CONF_PASSWORD: "1234", CONF_DEVICES: [DeviceType.MOTION_DETECTOR.value, DeviceType.EMPTY.value]},
+		options={},
+		runtime_data=jablotron,
+	)
+
+	diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)
+
+	assert [device["section"] for device in diagnostics["devices"]] == [2, None]

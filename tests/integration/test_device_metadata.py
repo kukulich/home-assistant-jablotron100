@@ -29,6 +29,12 @@ IDENTIFICATION_PACKET = bytes.fromhex(
 EXPECTED = {"model": "JA-151ST", "hw_version": "LW62103", "sw_version": "LW12106a"}
 
 
+def device_info(entity: JablotronEntity) -> dict:
+	# Home Assistant 2026.12 turned DeviceInfo from a TypedDict into a dataclass
+	info = entity.device_info
+	return info.as_dict() if hasattr(info, "as_dict") else dict(info)
+
+
 @pytest.fixture
 def peripheral(hass, jablotron, entity_component):
 	component = entity_component("binary_sensor")
@@ -79,7 +85,7 @@ async def test_live_metadata_updates_all_entities_and_registry(hass, peripheral)
 		await component.async_add_entities(entities)
 		before = registry.async_get_device_by_identifier((DOMAIN, "device_19"), instance._config_entry_id)
 		assert before is not None
-		assert all(entity.device_info.get(key) is None for entity in entities for key in EXPECTED)
+		assert all(device_info(entity).get(key) is None for entity in entities for key in EXPECTED)
 		apply_registry_update = registry.async_update_device
 
 		def update_on_loop(*args, **kwargs):
@@ -96,9 +102,9 @@ async def test_live_metadata_updates_all_entities_and_registry(hass, peripheral)
 			update.assert_called_once()
 
 		for entity in entities:
-			assert {key: entity.device_info[key] for key in EXPECTED} == EXPECTED
-			assert entity.device_info["via_device_id"] == parent.id
-			assert entity.device_info["identifiers"] == {(DOMAIN, "device_19")}
+			assert {key: device_info(entity)[key] for key in EXPECTED} == EXPECTED
+			assert device_info(entity)["via_device_id"] == parent.id
+			assert device_info(entity)["identifiers"] == {(DOMAIN, "device_19")}
 			assert hass.states.get(entity.entity_id).state == STATE_OFF
 		current = registry.async_get(before.id)
 		assert (current.model, current.hw_version, current.sw_version) == tuple(EXPECTED.values())
@@ -111,7 +117,7 @@ async def test_live_metadata_updates_all_entities_and_registry(hass, peripheral)
 			log_error.assert_called_once_with("Invalid device identification text", update_packet)
 		current = registry.async_get(before.id)
 		assert (current.model, current.hw_version, current.sw_version) == ("JA-151ST", "LW62103", "V2")
-		assert all(entity.device_info["sw_version"] == "V2" for entity in entities)
+		assert all(device_info(entity)["sw_version"] == "V2" for entity in entities)
 	finally:
 		for entity in entities:
 			await entity.async_remove()
@@ -133,7 +139,7 @@ async def test_metadata_before_registration_and_after_storage_reload(hass, perip
 	try:
 		await component.async_add_entities(entities)
 		for entity in entities:
-			assert {key: entity.device_info[key] for key in EXPECTED} == EXPECTED
+			assert {key: device_info(entity)[key] for key in EXPECTED} == EXPECTED
 		entry = registry.async_get_device_by_identifier((DOMAIN, "device_19"), restored._config_entry_id)
 		assert (entry.model, entry.hw_version, entry.sw_version) == tuple(EXPECTED.values())
 		assert entry.via_device_id == parent.id
@@ -213,20 +219,20 @@ async def test_identification_is_isolated_between_panels(hass, peripheral):
 	other._device_hass_devices[other_device.id] = other_device
 	other_entity = JablotronEntity(other, JablotronControl(other.central_unit(), other_device, "other"))
 	other.hass_entities["other"] = other_entity
-	other_registry = registry.async_get_or_create(config_entry_id=other_entry.entry_id, **other_entity.device_info)
+	other_registry = registry.async_get_or_create(config_entry_id=other_entry.entry_id, **device_info(other_entity))
 	entities = create_entities(instance)
 	try:
 		await component.async_add_entities(entities)
 		await receive(hass, instance)
 		assert registry.async_get(other_registry.id).model == "OTHER"
 		assert registry.async_get(other_registry.id).via_device_id == other_parent.id
-		assert other_entity.device_info["model"] == "OTHER"
+		assert device_info(other_entity)["model"] == "OTHER"
 		assert DeviceData.FIRMWARE_VERSION not in other._devices_data["device_19"]
-		assert all(entity.device_info["model"] == "JA-151ST" for entity in entities)
+		assert all(device_info(entity)["model"] == "JA-151ST" for entity in entities)
 		other_packet = Jablotron.create_packet(b"\x90", bytes.fromhex("134005024a412d59"))
 		await receive(hass, other, other_packet)
 		assert registry.async_get(other_registry.id).model == "JA-Y"
-		assert all(entity.device_info["model"] == "JA-151ST" for entity in entities)
+		assert all(device_info(entity)["model"] == "JA-151ST" for entity in entities)
 		assert instance._stored_data["test-panel"]["devices"]["device_19"][DeviceData.MODEL] == "JA-151ST"
 		assert instance._stored_data["other-panel"]["devices"]["device_19"][DeviceData.MODEL] == "JA-Y"
 	finally:

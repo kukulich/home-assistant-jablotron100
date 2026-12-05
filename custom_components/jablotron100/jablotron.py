@@ -1508,10 +1508,13 @@ class Jablotron:
 
 		return self._devices_data[device_id][DeviceData.BATTERY] is True
 
-	def get_device_section(self, number: int) -> int:
+	def get_device_section(self, number: int) -> int | None:
 		device_id = self._get_device_id(number)
 
-		return self._devices_data[device_id][DeviceData.SECTION]
+		if device_id not in self._devices_data:
+			return None
+
+		return self._devices_data[device_id].get(DeviceData.SECTION)
 
 	def is_central_unit_with_battery(self) -> bool:
 		return self._central_unit_data[CentralUnitData.BATTERY]
