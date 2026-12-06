@@ -1723,16 +1723,21 @@ class Jablotron:
 		if fault is None:
 			return False
 
+		if fault == DeviceFault.BATTERY and not self.is_device_with_battery(device_number):
+			# It's active state when device does not have battery
+			return False
+
+		if self._is_impulse_device_state_packet(packet, device_number):
+			# One-shot event without a following "off" - it's not a start of a fault
+			self._log_debug_with_packet("Impulse fault packet", packet)
+			return True
+
 		if fault == DeviceFault.BATTERY:
-			if self.is_device_with_battery(device_number):
-				self._update_entity_state(
-					self._get_device_battery_problem_sensor_id(device_number),
-					device_state,
-				)
-				return True
-			else:
-				# It's active state when device does not have battery
-				return False
+			self._update_entity_state(
+				self._get_device_battery_problem_sensor_id(device_number),
+				device_state,
+			)
+			return True
 
 		if device_number == DeviceNumber.CENTRAL_UNIT.value:
 			# Central unit does not have problem sensor
@@ -2885,19 +2890,7 @@ class Jablotron:
 	@staticmethod
 	def _convert_jablotron_device_state_to_state(packet: bytes, device_number: int) -> str | None:
 		state = Jablotron.bytes_to_int(packet[3:4])
-
-		if device_number <= 37:
-			high_device_number_offset = 0
-		elif device_number <= 101:
-			high_device_number_offset = -64
-		elif device_number <= 165:
-			high_device_number_offset = -128
-		elif device_number <= 229:
-			high_device_number_offset = -192
-		else:
-			high_device_number_offset = -256
-
-		device_states_offset = ((device_number + high_device_number_offset) * 4) + 104
+		device_states_offset = Jablotron._get_device_states_offset(device_number)
 
 		on_state = device_states_offset
 		on_state_2 = device_states_offset + 1
@@ -2911,6 +2904,26 @@ class Jablotron:
 			return STATE_ON
 
 		return None
+
+	@staticmethod
+	def _is_impulse_device_state_packet(packet: bytes, device_number: int) -> bool:
+		# The second "on" state marks one-shot events (e.g. motion) that are never followed by "off"
+		return Jablotron.bytes_to_int(packet[3:4]) == Jablotron._get_device_states_offset(device_number) + 1
+
+	@staticmethod
+	def _get_device_states_offset(device_number: int) -> int:
+		if device_number <= 37:
+			high_device_number_offset = 0
+		elif device_number <= 101:
+			high_device_number_offset = -64
+		elif device_number <= 165:
+			high_device_number_offset = -128
+		elif device_number <= 229:
+			high_device_number_offset = -192
+		else:
+			high_device_number_offset = -256
+
+		return ((device_number + high_device_number_offset) * 4) + 104
 
 	@staticmethod
 	def _bytes_to_binary(packet: bytes) -> str:

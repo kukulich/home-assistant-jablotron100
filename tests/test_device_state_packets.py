@@ -414,6 +414,45 @@ def test_parse_non_battery_fault_updates_device_problem() -> None:
 
 
 @pytest.mark.parametrize(
+	("packet_hex", "device_number", "device_type"),
+	[
+		pytest.param("550825d5c006003a893e", 27, DeviceType.MOTION_DETECTOR, id="motion-0x25"),
+		pytest.param("550946cd4006b241490206", 25, DeviceType.SMOKE_DETECTOR, id="sabotage-0x46"),
+	],
+)
+def test_parse_impulse_fault_packet_does_not_update_problem_or_state(
+	packet_hex: str,
+	device_number: int,
+	device_type: DeviceType,
+) -> None:
+	jablotron = create_jablotron(device_number, device_type=device_type)
+	jablotron._log_debug_with_packet = Mock()
+
+	jablotron._parse_device_state_packet(bytes.fromhex(packet_hex))
+
+	jablotron._update_entity_state.assert_not_called()
+
+
+@pytest.mark.parametrize(
+	("packet_hex", "expected_state"),
+	[
+		pytest.param("550906cc4006823fc90008", "on", id="sabotage-start"),
+		pytest.param("550906ce4006724069010e", "off", id="sabotage-end"),
+	],
+)
+def test_parse_sabotage_packet_of_smoke_detector_updates_problem(packet_hex: str, expected_state: str) -> None:
+	device_number = 25
+	jablotron = create_jablotron(device_number, device_type=DeviceType.SMOKE_DETECTOR)
+
+	jablotron._parse_device_state_packet(bytes.fromhex(packet_hex))
+
+	jablotron._update_entity_state.assert_called_once_with(
+		"device_problem_sensor_25",
+		expected_state,
+	)
+
+
+@pytest.mark.parametrize(
 	("packet_hex", "device_number", "signal_strength"),
 	[
 		pytest.param("55092475c000b0876a0c10", 3, 80, id="device-3"),
