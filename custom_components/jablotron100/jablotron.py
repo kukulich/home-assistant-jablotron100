@@ -129,6 +129,8 @@ STORAGE_CENTRAL_UNIT_KEY: Final = "central_unit"
 STORAGE_DEVICES_KEY: Final = "devices"
 STORAGE_STATES_KEY: Final = "states"
 
+KEEPALIVE_INTERVAL: Final = 60
+
 DEVICE_IDENTIFICATION_FIELDS: Final = {
 	0x02: DeviceData.MODEL,
 	0x08: DeviceData.HARDWARE_VERSION,
@@ -1338,7 +1340,7 @@ class Jablotron:
 				pass
 
 	def _keepalive(self):
-		counter = 0
+		last_keepalive_at: float | None = None
 		last_devices_update = None
 
 		while not self._stream_stop_event.is_set():
@@ -1346,9 +1348,19 @@ class Jablotron:
 				if self._stream_stop_event.is_set():
 					break
 				try:
-					if counter == 0 and not self._is_alarm_active():
+					now = time.monotonic()
+					keepalive_due = last_keepalive_at is None or now - last_keepalive_at >= KEEPALIVE_INTERVAL
+
+					if keepalive_due and self._is_alarm_active():
+						# Don't log in during an alarm, postpone to the next interval
+						last_keepalive_at = now
+						keepalive_due = False
+
+					if keepalive_due:
 						if not self._send_keepalive():
 							continue
+
+						last_keepalive_at = now
 
 						# Check some devices once an hour (and on the start too)
 						actual_time = datetime.datetime.now()
@@ -1367,13 +1379,8 @@ class Jablotron:
 					LOGGER.exception("Write error: %s", ex)
 					self._set_unavailable()
 					self._redetect_serial_port()
-
-				counter += 1
 			else:
 				self._stream_stop_event.wait(1)
-
-			if counter == 60:
-				counter = 0
 
 	def _send_keepalive(self) -> bool:
 		if not self._authorisation_lock.acquire(blocking=False):

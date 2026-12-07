@@ -11,7 +11,7 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.const import CONF_PASSWORD
 import pytest
 
-from custom_components.jablotron100.const import UI_CONTROL_AUTHORISATION_END, UI_CONTROL_MODIFY_SECTION
+from custom_components.jablotron100.const import COMMAND_HEARTBEAT, UI_CONTROL_AUTHORISATION_END, UI_CONTROL_MODIFY_SECTION
 from custom_components.jablotron100.errors import ServiceUnavailable
 from custom_components.jablotron100.jablotron import Jablotron
 
@@ -146,6 +146,28 @@ def test_keepalive_skips_busy_transaction_without_resetting_failure(authorisatio
 	assert jablotron._send_keepalive()
 	assert packets == Jablotron.create_packets_keepalive("1234")
 	assert jablotron._login_failed.is_set()
+
+
+def test_keepalive_logs_in_once_per_interval(authorisation, monkeypatch):
+	jablotron, packets, callbacks = authorisation
+	clock = iter([0.0, 0.5, 59.5, 60.0, 60.5, 61.0, 121.0, 130.0])
+	monkeypatch.setattr(sys.modules[Jablotron.__module__].time, "monotonic", lambda: next(clock))
+	jablotron._stream_stop_event.is_set.side_effect = [False] * 2 * 8 + [True]
+	jablotron._stream_data_updating_event = Mock()
+	jablotron._stream_data_updating_event.wait.return_value = False
+	jablotron._is_alarm_active = Mock(side_effect=lambda: next(alarm_active))
+	jablotron._send_keepalive = Mock(side_effect=[False, True, True])
+	jablotron._force_devices_status_update = Mock()
+	jablotron._force_devices_info_update = Mock()
+	# Alarm is checked only when keepalive is due: at 0.0, 0.5, 60.5 and 121.0
+	alarm_active = iter([False, False, True, False])
+
+	jablotron._keepalive()
+
+	# 0.0 busy lock -> retried at 0.5; 60.5 postponed due to alarm; 121.0 sent
+	assert jablotron._send_keepalive.call_count == 3
+	assert packets == [Jablotron.create_packet_command(COMMAND_HEARTBEAT)] * 5
+	jablotron._force_devices_status_update.assert_called_once()
 
 
 @pytest.mark.parametrize("failure_stage", ["login", "modify", "restore"])
