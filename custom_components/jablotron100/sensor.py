@@ -95,6 +95,7 @@ SENSOR_TYPES: Dict[EntityType, SensorEntityDescription] = {
 	EntityType.LAN_IP: SensorEntityDescription(
 		key=EntityType.LAN_IP,
 		entity_category=EntityCategory.DIAGNOSTIC,
+		icon="mdi:ip-outline",
 	),
 }
 
