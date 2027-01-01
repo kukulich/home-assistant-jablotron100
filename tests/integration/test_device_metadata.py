@@ -123,6 +123,21 @@ async def test_live_metadata_updates_all_entities_and_registry(hass, peripheral)
 			await entity.async_remove()
 
 
+async def test_partial_identification_keeps_other_registry_metadata(hass, peripheral):
+	instance, component, registry, _ = peripheral
+	entities = create_entities(instance)
+	try:
+		await component.async_add_entities(entities)
+		entry = registry.async_get_device_by_identifier((DOMAIN, "device_19"), instance._config_entry_id)
+		registry.async_update_device(entry.id, **EXPECTED)
+		await receive(hass, instance, Jablotron.create_packet(b"\x90", bytes.fromhex("134005024a412d59")))
+		current = registry.async_get(entry.id)
+		assert (current.model, current.hw_version, current.sw_version) == ("JA-Y", "LW62103", "LW12106a")
+	finally:
+		for entity in entities:
+			await entity.async_remove()
+
+
 async def test_metadata_before_registration_and_after_storage_reload(hass, peripheral):
 	instance, component, registry, parent = peripheral
 	await receive(hass, instance)
